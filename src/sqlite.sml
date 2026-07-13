@@ -49,8 +49,7 @@ val ident = String.translate (fn #"'" => "PRIME"
 
 fun checkRel (table, checkNullable) (s, xts) =
     let
-        val q = "SELECT COUNT(*) FROM sqlite_master WHERE type = '" ^ table ^ "' AND name = '"
-                ^ s ^ "'"
+        val q = "SELECT COUNT(*) FROM sqlite_schema WHERE name = '" ^ s ^ "' COLLATE NOCASE"
     in
         box [string "if (sqlite3_prepare_v2(conn->conn, \"",
              string q,
@@ -270,12 +269,28 @@ fun init {dbstring, prepared = ss, tables, views, sequences} =
              string "if (sqlite3_open(\"",
              string (!db),
              string "\", &sqlite) != SQLITE_OK) uw_error(ctx, FATAL, ",
-             string "\"Can't open SQLite database.\");",
+             string ("\"Can't open SQLite database '" ^ (!db) ^ "'.\");"),
              newline,
              newline,
              string "if (sqlite3_exec(sqlite, \"PRAGMA foreign_keys = ON\", NULL, NULL, NULL) != SQLITE_OK)",
              newline,
              box [string "uw_error(ctx, FATAL, \"Can't enable foreign_keys for SQLite database\");",
+                  newline],
+             newline,
+             string "if (sqlite3_exec(sqlite, \"PRAGMA synchronous = FULL\", NULL, NULL, NULL) != SQLITE_OK)",
+             newline,
+             box [string "uw_error(ctx, FATAL, \"Can't enable `PRAGMA synchronous = FULL` for SQLite database\");",
+                  newline],
+             newline,
+             (* https://oldmoe.blog/2024/02/03/turn-on-mmap-support-for-your-sqlite-connections/ *)
+             string "if (sqlite3_exec(sqlite, \"PRAGMA mmap_size = 268435456\", NULL, NULL, NULL) != SQLITE_OK)",
+             newline,
+             box [string "uw_error(ctx, FATAL, \"Can't set `PRAGMA mmap_size` for SQLite database\");",
+                  newline],
+             newline,
+             string "if (sqlite3_exec(sqlite, \"PRAGMA busy_timeout = 10000\", NULL, NULL, NULL) != SQLITE_OK)",
+             newline,
+             box [string "uw_error(ctx, FATAL, \"Can't set `PRAGMA busy_timeout` for SQLite database\");",
                   newline],
              newline,
              string "if (uw_database_max < SIZE_MAX) {",
@@ -856,7 +871,7 @@ val () = addDbms {name = "sqlite",
                   nestedRelops = false,
                   windowFunctions = false,
                   requiresTimestampDefaults = false,
-                  supportsIsDistinctFrom = false,
+                  supportsIsDistinctFrom = true,
                   supportsSHA512 = NONE,
                   supportsSimilar = NONE}
 
