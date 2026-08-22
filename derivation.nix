@@ -8,7 +8,7 @@
   libtool,
   linkFarm,
   makeBinaryWrapper,
-  mlton20210117,
+  mlton20210117Binary,
   openssl,
   postgresql,
   runCommand,
@@ -45,7 +45,7 @@ stdenv.mkDerivation {
     autoconf
     automake
     libtool
-    mlton20210117
+    mlton20210117Binary
   ];
 
   # link/runtime dependencies
